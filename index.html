@@ -653,6 +653,9 @@
   let voiceOn = true;
   let showThumb = false;
   let currentAudio = null;
+  // Reuse one media element: mobile Safari is less reliable when each
+  // automatically advanced step creates a brand-new Audio() instance.
+  let audioPlayer = null;
   let advanceTimer = null;
   let waitInterval = null;
   let timerInterval = null;
@@ -696,6 +699,10 @@
   const resultAdvice = document.getElementById("result-advice");
 
   function ensureAudio() {
+    if (!audioPlayer) {
+      audioPlayer = new Audio();
+      audioPlayer.preload = "auto";
+    }
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) audioCtx = new AC();
@@ -780,7 +787,17 @@
       if (cb) advanceTimer = setTimeout(cb, safeMs);
       return;
     }
-    const a = new Audio(AUDIO_CLIPS[key]);
+    // Keep the same HTMLAudioElement across guide steps. On mobile,
+    // replacing Audio() for every auto-advanced clip can lose playback permission.
+    if (!audioPlayer) {
+      audioPlayer = new Audio();
+      audioPlayer.preload = "auto";
+    }
+    const a = audioPlayer;
+    a.onended = null;
+    a.pause();
+    a.src = AUDIO_CLIPS[key];
+    a.currentTime = 0;
     currentAudio = a;
     let called = false;
     const done = () => {
